@@ -152,14 +152,27 @@ def check_once(session: requests.Session) -> None:
     print(f"{datetime.now(TZ):%H:%M} kontrola OK", flush=True)
 
 
+def login_with_retry(session: requests.Session, attempts: int = 4) -> None:
+    """Přihlášení s opakováním – Bakaláři občas krátce nefungují (např. při údržbě)."""
+    for attempt in range(attempts):
+        try:
+            login(session)
+            return
+        except Exception as ex:  # noqa: BLE001
+            if attempt == attempts - 1:
+                raise
+            print(f"{datetime.now(TZ):%H:%M:%S} přihlášení se nepovedlo ({ex}), zkusím to znovu", file=sys.stderr, flush=True)
+            time.sleep(60 * (attempt + 1))
+
+
 def main() -> None:
     if not (BAKA_URL and BAKA_USER and BAKA_PASS):
         sys.exit("Chybí BAKA_URL, BAKA_USER nebo BAKA_PASS.")
     session = requests.Session()
     session.headers["User-Agent"] = "Mozilla/5.0 (bakalari-hlidac)"
-    login(session)
 
     if "--test" in sys.argv:
+        login_with_retry(session, attempts=2)
         acc = fetch_accesses(session)
         print(f"Přihlášení OK, data o přístupech nalezena (řádků dnes: {len(acc)}).", flush=True)
         notify("Bakaláři hlídač", "Zkušební notifikace – funguje to.")
@@ -173,6 +186,11 @@ def main() -> None:
         return
     if w_end:
         deadline = min(deadline, w_end) if deadline else w_end
+    if deadline and deadline - time.time() < 10 * 60:
+        print("Do konce hlídacího okna zbývá méně než 10 minut, končím.", flush=True)
+        return
+    login_with_retry(session)
+
     while True:
         try:
             check_once(session)
