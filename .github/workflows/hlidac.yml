@@ -46,7 +46,7 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
           INTERVAL: '90'
           RUN_MINUTES: '340'
-          WINDOW: '05:30-18:00'
+          WINDOW: '05:00-18:00'
           PYTHONUNBUFFERED: '1'
         run: |
           if [ "${{ inputs.test }}" = "true" ]; then
